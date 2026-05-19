@@ -909,9 +909,14 @@ If you want to specify a port other than 53, separate it with a hash.\
             # Clean user input and replace whitespace with comma.
             piholeDNS="${piholeDNS//[[:blank:]]/,}"
 
-            # Separate the user input into the two DNS values (separated by a comma)
+            # Separate the user input into DNS values.
+            # If no comma is present the user entered only one server; leave PIHOLE_DNS_2 empty.
             printf -v PIHOLE_DNS_1 "%s" "${piholeDNS%%,*}"
-            printf -v PIHOLE_DNS_2 "%s" "${piholeDNS##*,}"
+            if [[ "${piholeDNS}" == *,* ]]; then
+                printf -v PIHOLE_DNS_2 "%s" "${piholeDNS##*,}"
+            else
+                PIHOLE_DNS_2=""
+            fi
 
             # If the first DNS value is invalid (neither IPv4 nor IPv6) or empty, set PIHOLE_DNS_1="Invalid"
             if ! valid_ip "${PIHOLE_DNS_1}" && ! valid_ip6 "${PIHOLE_DNS_1}" || [[ -z "${PIHOLE_DNS_1}" ]]; then
@@ -941,10 +946,15 @@ If you want to specify a port other than 53, separate it with a hash.\
                 # and continue the loop.
                 DNSSettingsCorrect=False
             else
+                # Build confirmation message; omit the second server line if none was entered.
+                local confirmDNSMsg="Are these settings correct?\\n"$'\t'"DNS Server 1:"$'\t'"${PIHOLE_DNS_1}"
+                if [[ -n "${PIHOLE_DNS_2}" ]]; then
+                    confirmDNSMsg+="\\n"$'\t'"DNS Server 2:"$'\t'"${PIHOLE_DNS_2}"
+                fi
                 dialog --no-shadow --no-collapse --keep-tite \
                     --backtitle "Specify Upstream DNS Provider(s)" \
                     --title "Upstream DNS Provider(s)" \
-                    --yesno "Are these settings correct?\\n"$'\t'"DNS Server 1:"$'\t'"${PIHOLE_DNS_1}\\n"$'\t'"DNS Server 2:"$'\t'"${PIHOLE_DNS_2}" \
+                    --yesno "${confirmDNSMsg}" \
                     "${r}" "${c}" && result=0 || result=$?
 
                 case ${result} in
